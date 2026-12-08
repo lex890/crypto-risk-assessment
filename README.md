@@ -1,234 +1,93 @@
-# Cryptocurrency Assessment Tool --- Capstone Showcase
+﻿# Cryptocurrency Assessment Tool
 
-## Project Overview
+A Python desktop application for browsing cryptocurrency listings and viewing a rule-based, multi-factor assessment. It supports CoinMarketCap and CoinGecko data, a bundled demo dataset, search, sortable listings, score explanations, and charts.
 
-This completed capstone project helps first-time and beginner
-cryptocurrency investors explore digital assets and investigate them
-more systematically. It brings together news and market buzz with
-research-backed indicators identified through the team's studies.
+This repository is the original academic project. The assessment described here is the implementation currently present in the code; it is **not a trained Random Forest model** and its score is not a forecast, probability, or investment recommendation.
 
-The project uses Python to implement a **Random Forest-based assessment
-algorithm**. The system presents its assessment alongside relevant
-information to help users better understand a cryptocurrency and decide
-what they want to investigate further.
+## What the application does
 
-> **Scope:** This project is a decision-support and research tool. Its
-> outputs should not be interpreted as guarantees of investment
-> performance or as personalized financial advice. Describe the model
-> only in terms of the task it was designed and evaluated to perform.
+- Presents cryptocurrency listing data in a desktop interface built with FreeSimpleGUI/Tk.
+- Offers a demo mode using `app/assets/data/data.csv`, so the listing view can be explored without a live market-data request.
+- Supports live listing/search requests through CoinMarketCap or CoinGecko when a usable API key is provided.
+- Calculates a rubric-based assessment from market and project-related indicators and displays an overall score, per-category indicators, descriptions, and charts.
+- Writes live results to CSV files under `app/assets/data/`; the active live file is removed on the main screen's close path.
 
-## The Problem
+The repository also contains a Scrapy news spider, GitHub feedback reporting, and currency conversion code. The news-coverage crawler is not called by the active `evaluate_cryptos` assessment path. Headline sentiment is fetched separately and assigned to the binary “Community and Social Media Presence” score; headlines are not an equivalent measure of community presence.
 
-Beginners can face information overload when researching
-cryptocurrencies. News coverage, online sentiment, market information,
-and technical research may be scattered across different sources or
-difficult to interpret. Public excitement can also be mistaken for
-evidence that an asset is a sound investment.
+## How the assessment is calculated
 
-This project addresses that challenge by bringing news context and a
-systematic, research-informed assessment into one experience.
+The implementation is in `app/score_handler.py`. It uses nine weighted values:
 
-## Project Objectives
+| Indicator | Input range | Weight |
+|---|---:|---:|
+| Realized volatility | 0–10 | 0.25 |
+| Liquidity and order book depth | 0–10 | 0.25 |
+| Exchange listings and reputation | 0–10 | 0.125 |
+| Transaction patterns and anomalies | 0–10 | 0.125 |
+| Developer and team transparency | 0 or 1 | 0.05 |
+| Smart contract audit and security measures | 0 or 1 | 0.05 |
+| Whitepaper and roadmap assessment | 0 or 1 | 0.04 |
+| Regulatory compliance and legal standing | 0 or 1 | 0.04 |
+| Community and social media presence | 0 or 1 | 0.03 |
 
--   Make cryptocurrency exploration more accessible to beginner
-    investors.
--   Present relevant news and market-buzz context.
--   Apply indicators informed by the team's research and studies.
--   Use a Python-based Random Forest model to produce the project's
-    defined assessment.
--   Help users investigate evidence and risks instead of relying only on
-    online hype.
+The five binary inputs are converted to 0 or 10. The weighted sum is multiplied by 10, truncated to an integer, and capped at 100. The UI maps higher scores to lower-risk labels. The weights, indicator mappings, thresholds, and source rationale are not documented with study citations or empirical validation in this repository.
 
-## How the System Works
+The code uses scikit-learn's `IsolationForest` in anomaly detection and a pretrained DistilBERT sentiment pipeline for headline sentiment. These are components of metric generation; neither makes the aggregate rubric a Random Forest model. No Random Forest training/prediction pipeline, labeled training dataset, model artifact, or evaluation metrics were found in the repository.
 
-The project can be explained through the following user journey. Use the
-actual implementation and screenshots when presenting each step.
+## Data sources and persistence
 
-1.  **Explore a cryptocurrency**\
-    The user selects or searches for a coin they want to understand.
+- CoinMarketCap and CoinGecko provide live listing/market data through `app/request_api.py`.
+- `app/score_handler.py` makes additional requests for indicator inputs, including CoinGecko, GitHub, and NewsAPI paths.
+- The DistilBERT model is loaded through Hugging Face Transformers on first sentiment use and may require a model download.
+- `app/news_spider.py` contains CoinDesk/Cointelegraph scraping logic, but its score helper is not wired into the active assessment path.
+- `app/assets/data/data.csv` is the bundled demo data. Live data is serialized to generated CSV files under `app/assets/data/`.
+- API keys are read/written by `app/keystore.py` in `app/assets/keys/settings.cfg`. This is plaintext file storage.
 
-2.  **Review the news and buzz**\
-    The user investigates relevant news and sentiment information
-    available in the system.
+Provider availability, API quotas, endpoint behavior, data freshness, model downloads, and scraping behavior depend on external services and can change. See the source for the actual fields and transformations; the CSV is an implementation detail and its column order is relied on by UI code.
 
-3.  **Examine the research-based assessment**\
-    The system presents the model's assessment based on the inputs and
-    target defined by the project.
+## Architecture
 
-4.  **Investigate further**\
-    The user uses the information as a starting point for further
-    research, while considering uncertainty and risk.
+`main.py` imports `app` and calls `app.run_app()`. `app/__init__.py` wildcard-imports most modules. The login screen chooses demo or live mode; live loading runs provider requests, scoring, and CSV persistence. The main screen reads those rows and coordinates table rendering, search, sorting, refresh, and assessment/chart windows.
 
-## Key Components
+This is a desktop monolith with direct module-to-module calls. See [the technical reconnaissance](docs/technical-reconnaissance.md) for the repository map, execution/data flow, dependency notes, and baseline results. See [the technical audit and roadmap](docs/technical-audit-and-roadmap.md) for confirmed issues and modernization priorities. [The modernization handoff](docs/modernization-handoff.md) collects product ideas and constraints to revisit in the separate project.
 
-### News and Market Buzz
+## Limitations and known concerns
 
-News context helps users understand what is being reported or discussed
-about a cryptocurrency. When demonstrating this component, make clear
-which sources and time periods the data represents.
+- **Not a predictive model:** The aggregate is a custom weighted rubric; no predictive target, model training, calibration, or evaluation results are included here.
+- **Not a validated measure of investment risk:** The repository does not include the academic report, supporting citations, validation data, or the rationale for weights and thresholds. Historical market indicators do not establish future performance.
+- **Unavailable data can become a score:** Several metric functions use fallback values on errors. A fallback may look like an ordinary mid-range score rather than “unknown,” and source timestamps/provenance are not retained alongside each result.
+- **Indicator semantics are questionable:** News headline sentiment is used as a proxy for community/social presence. The separate article-count score is not in the active scoring path.
+- **External service and runtime dependency:** Live functionality depends on provider APIs and keys. Sentiment model loading requires Transformers/PyTorch and potentially network access. Request count and delays can make live assessment slow.
+- **Credential exposure:** Credential-like values are present in tracked files, including settings and source/test files. Do not distribute or deploy this repository until credential owners have revoked/rotated live keys and Git history has been reviewed. Key values are intentionally not repeated here.
+- **Privacy/reporting behavior:** Feedback and automated error reporting can write logs and send information to GitHub. Review `app/feedback.py` and the data-handling implications before using it with real user information.
+- **Platform and packaging:** The interface depends on Tk. There is no packaging configuration, dependency lockfile, Docker setup, or documented supported Python/OS matrix. Installing the listed versions is not proof the GUI or ML stack works on a given device.
 
-News sentiment and attention are not the same as investment quality.
-News data may be incomplete, delayed, duplicated, biased, or noisy.
+Use the displayed score as an exploratory output of this specific project only. It is not financial advice and should not be treated as a probability or buy/sell signal.
 
-### Research-Backed Indicators
+## Running the original project
 
-The assessment incorporates indicators selected based on the team's
-literature review and studies.
+The repository has a `requirements.txt` but no tested installation workflow or declared supported Python version. The following is a starting point, not a verified cross-platform setup:
 
-During a capstone defense, explain: - Which indicators are used - Why
-each indicator was selected - Which research supports its inclusion -
-How each indicator is measured - What limitations apply to the data or
-interpretation
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python main.py
+```
 
-Be precise about what the cited research supports; a finding from a
-study does not automatically prove that an indicator will work in every
-market or dataset.
+Demo mode reads the bundled CSV. Live mode requires a valid provider key and network access. API keys should not be committed to source control. Installation and launch have not been verified in a clean environment; consult the audit document for baseline checks performed during reconnaissance.
 
-### Random Forest Assessment Algorithm
+## Tests and repository status
 
-The project implements a Random Forest model in Python. Random Forest is
-an ensemble learning method that combines the outputs of multiple
-decision trees.
+The regular pytest suite is `tests/test_all.py` and currently tests number formatting and search-term extraction. `audit_test.py` is an ad hoc network/API check, not a hermetic test suite. In the reconnaissance environment, `python -m compileall -q app tests` passed, but `python -m pytest -q` could not run because pytest was not installed. A working GUI/API launch was not established.
 
-Explain the model in terms of the actual implementation: - **Input
-features:** The variables supplied to the model - **Target variable:**
-The outcome the model was trained to estimate or classify - **Training
-data:** The dataset and period used - **Preprocessing:** How the data
-was prepared - **Validation:** How performance was evaluated -
-**Evaluation results:** The measured results from the completed
-project - **Limitations:** Known constraints on reliability and
-generalization
+## Main source files
 
-Do not state that news sentiment is an input to the Random Forest unless
-it is actually included among the model's features. If the news and
-model outputs are separate components, present them as complementary
-sources of information.
-
-## Demonstration Plan
-
-For a live presentation or recorded demo, follow one cryptocurrency from
-beginning to end:
-
-1.  Select a coin.
-2.  Show the available news context and relevant data.
-3.  Explain the research-backed indicators.
-4.  Present the model's actual assessment.
-5.  Explain what the result means---and what it does not establish.
-6.  Show how the information can help a beginner decide what to
-    investigate next.
-
-An end-to-end demonstration tells a clearer story than a series of
-disconnected feature screenshots.
-
-## Suggested Capstone Presentation
-
-An 8--10-slide presentation can follow this structure:
-
-1.  **Introduction:** Why beginner investors need help navigating crypto
-    information.
-2.  **Problem Statement:** Information overload, market hype, and
-    difficulty interpreting research.
-3.  **Proposed Solution:** Introduce the completed cryptocurrency
-    assessment tool.
-4.  **Research Foundation:** Explain the studies and indicators used.
-5.  **System Architecture:** Show the implemented data flow and system
-    components.
-6.  **System Demonstration:** Walk through one cryptocurrency.
-7.  **Model Evaluation:** Present actual metrics, validation methods,
-    and results.
-8.  **Project Contribution:** Explain how the system supports informed
-    exploration.
-9.  **Limitations:** Discuss volatility, data quality, uncertainty, and
-    model scope.
-10. **Conclusion:** Summarize the problem addressed and the project's
-    contribution.
-
-The overall narrative is:
-
-**Problem → Research → Assessment → Demonstration → Evaluation →
-Contribution**
-
-## Interface and Product Positioning
-
-Position the project around **research, discovery, and transparency**,
-rather than guaranteed trading signals.
-
-When showcasing the implemented interface, prioritize: - Cryptocurrency
-discovery - News and sentiment context - Research indicators and their
-explanations - The model's assessment and its interpretation - Relevant
-data sources and timestamps - Model evaluation and known limitations
-
-Use screenshots from the finished application. Make sure the screenshots
-and feature descriptions reflect the actual completed system.
-
-## Evaluation and Technical Discussion
-
-Use the evaluation results generated by the completed project; do not
-substitute illustrative values for measured results.
-
-Depending on the model's task: - **Classification:** Precision, recall,
-F1-score, and a confusion matrix may be relevant. - **Regression:** MAE,
-RMSE, and other appropriate error metrics may be relevant. -
-**Time-dependent cryptocurrency data:** Explain how the validation
-procedure accounts for chronology and potential data leakage. -
-**Baseline comparison:** If one was performed, explain how Random Forest
-compared with the baseline.
-
-If a metric or comparison was not part of the completed study, state
-that clearly rather than implying it was performed.
-
-## Responsible Use and Limitations
-
-Cryptocurrency markets are volatile and influenced by many factors. News
-sentiment can reflect attention or emotion rather than fundamental
-value. Historical performance does not guarantee future results.
-
-The project should be described accurately: - Explain what the model
-actually assesses. - Do not imply guaranteed returns or unsupported
-buy/sell recommendations. - Distinguish model outputs from established
-facts and personal decisions. - Make data sources, dates, and
-limitations clear where possible. - Do not describe a model score as a
-probability unless that interpretation has been appropriately validated.
-
-## Repository Documentation Checklist
-
-Use this checklist to make the repository ready for review and
-demonstration:
-
--   [ ] Project purpose and intended users are documented.
--   [ ] Research questions and supporting literature are referenced.
--   [ ] Data sources and collection periods are documented.
--   [ ] Features and their rationale are explained.
--   [ ] The model's target variable and task are specified.
--   [ ] Setup and run instructions are accurate and tested.
--   [ ] Actual evaluation results are reported.
--   [ ] Screenshots or a demo of the completed system are included.
--   [ ] Known limitations and responsible-use considerations are stated.
-
-## Short Repository Description
-
-> A research-driven cryptocurrency exploration and assessment tool for
-> beginner investors. The completed project combines cryptocurrency news
-> context with indicators informed by the team's studies and uses a
-> Python-based Random Forest algorithm to generate an assessment,
-> helping users investigate digital assets more systematically.
-
-## Project-Specific Details to Verify Before Publishing
-
-Replace or confirm these details using the finished implementation and
-report:
-
--   **Model output:** The exact score, class, category, or estimate
-    returned
--   **News integration:** Whether sentiment is a model feature or a
-    separate display
--   **Data sources:** The datasets, news sources, or APIs used
--   **Features:** The actual indicators included and their research
-    rationale
--   **Evaluation:** The validation approach, metrics, and measured
-    results
--   **How to run:** Commands and dependencies verified against the
-    repository
-
-These are documentation checks for accuracy---not unfinished development
-tasks.
+- `main.py` — entry point.
+- `app/login_screen.py`, `app/main_screen.py` — desktop flow and main event loop.
+- `app/request_api.py` — provider requests, search, refresh and monitoring.
+- `app/score_handler.py` — metric computation and weighted aggregate.
+- `app/risk_assessment.py`, `app/score_dict.py`, `app/plot_graphs.py` — score presentation, descriptions, and charts.
+- `app/csv_handler.py` — CSV persistence and currency conversion.
+- `app/keystore.py`, `app/feedback.py` — local key storage and feedback/reporting.
+- `app/assets/data/data.csv`, `app/assets/images/` — demo data and UI assets.
