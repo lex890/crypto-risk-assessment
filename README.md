@@ -1,8 +1,14 @@
-﻿# Cryptocurrency Assessment Tool
+# Cryptocurrency Risk Assessment Engine
 
-A Python desktop application for browsing cryptocurrency listings and viewing a rule-based, multi-factor assessment. It supports CoinMarketCap and CoinGecko data, a bundled demo dataset, search, sortable listings, score explanations, and charts.
+A Python desktop application with a rule-based cryptocurrency risk assessment engine. It gathers market and project indicators, scores them across multiple dimensions, and combines them into an explainable assessment shown alongside cryptocurrency listings, score details, and charts. It supports CoinMarketCap and CoinGecko data, plus a bundled demo dataset.
 
-This repository is the original academic project. The assessment described here is the implementation currently present in the code; it is **not a trained Random Forest model** and its score is not a forecast, probability, or investment recommendation.
+In this project, a risk engine means software that turns available indicators into a structured, risk-oriented assessment. The engine is implemented in `app/score_handler.py`; it uses a weighted rubric rather than a trained predictive model. This repository is the original academic project, and the score is **not a forecast, probability, validated measure of investment risk, or investment recommendation**.
+
+## Risk engine at a glance
+
+The assessment pipeline evaluates each cryptocurrency using nine indicators spanning market behavior, liquidity, exchange presence, transaction anomalies, and selected project and community signals. It assigns indicator scores, combines them using configured weights, and provides an overall score with category-level details in the desktop interface.
+
+The result is an exploratory screening view of the inputs and scoring rules implemented here. Its weights and mappings have no documented empirical validation in this repository, some unavailable data can produce fallback scores, and source data may be incomplete or delayed. Treat the output as an experimental rubric-based assessment, not a definitive measure of asset safety or future performance.
 
 ## What the application does
 
